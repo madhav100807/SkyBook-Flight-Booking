@@ -1,0 +1,111 @@
+
+<html><head><meta charset="utf-8"><meta name="color-scheme" content="light">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:transparent;font-family:'Segoe UI',Arial,sans-serif;color:#1f2d3d}
+#scroll{height:500px;overflow-y:auto;overflow-x:hidden;padding:6px 0 10px}
+#plane{position:relative;margin:0 54px;background:#fff;border:3px solid #b7c3da;
+  border-radius:50% 50% 64px 64px / 180px 180px 64px 64px;padding:128px 12px 78px;
+  box-shadow:0 2px 10px rgba(27,58,122,.10)}
+.cockpit{position:absolute;top:44px;left:50%;transform:translateX(-50%);width:76px;height:26px;background:#35507f;
+  border-radius:40px 40px 14px 14px / 26px 26px 14px 14px}
+.cockpit:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;background:#fff;transform:translateX(-50%)}
+.front{position:absolute;top:84px;left:0;right:0;text-align:center;font-size:11px;color:#5b6b82;letter-spacing:1px}
+.wing{position:absolute;width:52px;height:150px;background:#cdd8ee;top:420px}
+.wing.l{left:-55px;clip-path:polygon(100% 6%,0 58%,0 100%,100% 80%)}
+.wing.r{right:-55px;clip-path:polygon(0 6%,100% 58%,100% 100%,0 80%)}
+.fin{position:absolute;bottom:34px;width:34px;height:46px;background:#cdd8ee}
+.fin.l{left:-37px;clip-path:polygon(100% 0,0 100%,100% 100%)}
+.fin.r{right:-37px;clip-path:polygon(0 0,0 100%,100% 100%)}
+#seats{display:grid;grid-template-columns:20px repeat(3,minmax(0,1fr)) 16px repeat(3,minmax(0,1fr));
+  column-gap:4px;row-gap:5px;align-items:center}
+.hl,.rn{text-align:center;font-size:11px;color:#5b6b82;font-weight:700}
+.rn{font-weight:600}
+.seat{height:28px;border-radius:8px 8px 5px 5px;display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;border:1px solid transparent;cursor:pointer;user-select:none;
+  transition:transform .08s,box-shadow .08s}
+.seat.free{background:#e7f6ec;color:#12703a;border-color:#9fd8b2}
+.seat.leg{background:#e6f0ff;color:#1b3a7a;border-color:#8fb2ee}
+.seat.taken{background:#dfe3ea;color:#aab2bf;cursor:not-allowed}
+.seat.sel{background:#fb792b;color:#fff;border-color:#d85f14}
+.seat.free:hover,.seat.leg:hover{transform:translateY(-1px);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.seat.sel:hover{box-shadow:0 2px 6px rgba(216,95,20,.5)}
+#legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#5b6b82;padding:6px 6px 0}
+#legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:middle}
+</style></head>
+<body>
+<div id="scroll"><div id="plane">
+  <div class="cockpit"></div><div class="front">&#9992; FRONT</div>
+  <div class="wing l"></div><div class="wing r"></div><div class="fin l"></div><div class="fin r"></div>
+  <div id="seats"></div>
+</div></div>
+<div id="legend">
+  <span><i style="background:#e7f6ec;border:1px solid #9fd8b2"></i>Available</span>
+  <span><i style="background:#e6f0ff;border:1px solid #8fb2ee"></i>Extra legroom</span>
+  <span><i style="background:#dfe3ea"></i>Booked</span>
+  <span><i style="background:#fb792b"></i>Your seat</span>
+  <span>&nbsp;&bull; Click a seat to select it</span>
+</div>
+<script>
+const LETTERS = "ABCDEF";
+function post(type, data) {
+  window.parent.postMessage(Object.assign({isStreamlitMessage: true, type: type}, data || {}), "*");
+}
+function seatType(l) { return "AF".indexOf(l) >= 0 ? "Window" : "CD".indexOf(l) >= 0 ? "Aisle" : "Middle"; }
+let firstRender = true;
+function render(a) {
+  const sc = document.getElementById("scroll");
+  const prev = sc.scrollTop;
+  const taken = new Set(a.taken || []), chosen = new Set(a.chosen || []), leg = new Set(a.legroom_rows || []);
+  const g = document.getElementById("seats");
+  g.innerHTML = "";
+  const cell = (cls, txt) => {
+    const d = document.createElement("div");
+    d.className = cls;
+    if (txt !== undefined && txt !== "") d.textContent = txt;
+    g.appendChild(d);
+    return d;
+  };
+  cell("rn");
+  for (const l of LETTERS) { cell("hl", l); if (l === "C") cell("aisle"); }
+  const rowEls = [];
+  let firstSel = null;
+  for (const r of (a.rows || [])) {
+    rowEls.push(cell("rn", String(r)));
+    for (const l of LETTERS) {
+      const s = r + l;
+      const st = chosen.has(s) ? "sel" : taken.has(s) ? "taken" : leg.has(r) ? "leg" : "free";
+      const d = cell("seat " + st, l);
+      d.title = s + " • " + seatType(l) + (leg.has(r) ? " • Extra legroom" : "") + (st === "taken" ? " • Booked" : "");
+      if (st === "sel" && !firstSel) firstSel = d;
+      if (st !== "taken") {
+        d.addEventListener("click", () => post("streamlit:setComponentValue", {
+          value: {seat: s, id: Date.now() + "-" + Math.random()}, dataType: "json"}));
+      }
+      if (l === "C") cell("aisle");
+    }
+  }
+  if (rowEls.length) {
+    const mid = rowEls[Math.floor(rowEls.length * 0.42)];
+    const top = Math.max(60, mid.offsetTop - 24);
+    document.querySelectorAll(".wing").forEach(w => w.style.top = top + "px");
+  }
+  if (firstRender) {
+    firstRender = false;
+    if (firstSel) {
+      sc.scrollTop = firstSel.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 200;
+    }
+  } else {
+    sc.scrollTop = prev;
+  }
+}
+window.addEventListener("message", (e) => {
+  if (e.data && e.data.type === "streamlit:render") {
+    render(e.data.args || {});
+    post("streamlit:setFrameHeight", {height: 552});
+  }
+});
+post("streamlit:componentReady", {apiVersion: 1});
+post("streamlit:setFrameHeight", {height: 552});
+</script></body></html>
