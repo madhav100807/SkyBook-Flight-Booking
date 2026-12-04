@@ -879,7 +879,7 @@ def _write_seat_component():
         raise
 
 
-_write_seat_component()
+
 
 seat_picker = components.declare_component(
     "skybook_seat_map",
