@@ -867,26 +867,24 @@ SEAT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seat_map_co
 
 
 def _write_seat_component():
-    """The clickable seat map is a tiny HTML component; it is written next to app.py automatically."""
     try:
         os.makedirs(SEAT_DIR, exist_ok=True)
         p = os.path.join(SEAT_DIR, "index.html")
-        old = None
-        if os.path.exists(p):
-            with open(p, encoding="utf-8") as fh:
-                old = fh.read()
-        if old != SEAT_MAP_HTML:
-            with open(p, "w", encoding="utf-8") as fh:
-                fh.write(SEAT_MAP_HTML)
-        except OSError as e:
+
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(SEAT_MAP_HTML)
+
+    except OSError as e:
         st.error(f"Seat component file error: {e}")
         raise
 
 
 _write_seat_component()
-seat_picker = components.declare_component("skybook_seat_map", path=SEAT_DIR)
 
-
+seat_picker = components.declare_component(
+    "skybook_seat_map",
+    path=SEAT_DIR
+)
 def toggle_seat(cur, seat, n, free):
     """Click on a seat: un-select it if selected, otherwise select it (oldest pick is dropped if n seats are already chosen)."""
     cur = list(cur)
