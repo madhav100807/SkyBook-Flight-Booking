@@ -878,8 +878,9 @@ def _write_seat_component():
         if old != SEAT_MAP_HTML:
             with open(p, "w", encoding="utf-8") as fh:
                 fh.write(SEAT_MAP_HTML)
-    except OSError:
-        pass
+    except OSError as e:
+    st.error(f"Seat component file error: {e}")
+    raise
 
 
 _write_seat_component()
