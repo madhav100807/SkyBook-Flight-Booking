@@ -100,12 +100,14 @@ function render(a) {
     sc.scrollTop = prev;
   }
 }
-window.addEventListener("message", (e) => {
-  if (e.data && e.data.type === "streamlit:render") {
-    render(e.data.args || {});
+function onRender(event) {
+  if (event.data && event.data.type === "streamlit:render") {
+    render(event.data.args || {});
     post("streamlit:setFrameHeight", {height: 552});
   }
-});
+}
+
+window.addEventListener("message", onRender);
+
 post("streamlit:componentReady", {apiVersion: 1});
-post("streamlit:setFrameHeight", {height: 552});
 </script></body></html>
