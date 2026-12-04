@@ -1,3 +1,4 @@
+
 import os
 import math
 import html
@@ -22,7 +23,7 @@ st.set_page_config(page_title=f"{APP_NAME} - Flight Booking", page_icon="✈️"
 # ============================================================
 # CONFIG  (MySQL env vars; falls back to SQLite if MySQL is unavailable)
 # ============================================================
-
+st.write("SkyBook app loaded successfully")
 def get_setting(key, default=""):
     try:
         return st.secrets.get(key, os.getenv(key, default))
