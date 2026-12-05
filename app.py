@@ -1,4 +1,3 @@
-
 import os
 import math
 import html
@@ -1321,7 +1320,7 @@ def ticket_html(b, pax):
             pp_cell = (f"<td>{esc(mask_pp(p.get('passport_no')))}<br><span style='{small}'>"
                        f"{esc(country_name(p.get('nationality')))} • exp {esc(p.get('passport_expiry') or '-')}</span></td>")
         return (f"<tr><td>{i + 1}</td><td>{esc(p['name'])}</td><td>{p['age']} / {esc(p['gender'][0])}</td>{pp_cell}"
-                f"<td><b>{p['seat']}</b> ({seat_type(p['seat'][-1])}, {zone_of(row)}{extra}){src_html}</td>"
+                f"<td><b>{p['seat']}</b> ({seat_type(p['seat'][-1])}{extra}){src_html}</td>"
                 f"<td>{pref_badge(p.get('pref_result'))}</td><td>{p['baggage_kg']} kg</td></tr>")
 
     prows = "".join(prow(i, p) for i, p in enumerate(pax))
@@ -1456,6 +1455,25 @@ def _match_codes(codes, query, current=None):
     return out
 
 
+try:
+    from streamlit_searchbox import st_searchbox
+except ImportError:  # pip install streamlit-searchbox
+    st_searchbox = None
+
+
+def airport_input(col, label, key, codes):
+    """Single box: type city / airport / code and only exact word-prefix matches are listed."""
+    if st_searchbox is not None:
+        with col:
+            return st_searchbox(
+                lambda term: [(city_label(c), c) for c in _match_codes(codes, term)[:30]] if (term or "").strip() else [],
+                placeholder="Type city or code", label=label, key=key)
+    # fallback if streamlit-searchbox is not installed (old two-box UI)
+    qx = col.text_input(f"Search {label}", placeholder="Type city or code", key=key + "_q")
+    return col.selectbox(label, _match_codes(codes, qx, st.session_state.get(key)), index=None,
+                         placeholder="City or airport code", format_func=city_label, key=key)
+
+
 # ============================================================
 # STEP 1 : SEARCH
 # ============================================================
@@ -1467,12 +1485,8 @@ def step_search():
     with st.container(border=True):
         c1, c2, c3, c4, c5 = st.columns([2, 2, 1.6, 1.2, 1.5])
         # empty by default: type a city, airport name or 3-letter code (e.g. JAI) and the list filters as you type
-        qo = c1.text_input("Search From", placeholder="Type city or code", key="sf_from_q")
-        qd = c2.text_input("Search To", placeholder="Type city or code", key="sf_to_q")
-        o = c1.selectbox("From", _match_codes(codes, qo, st.session_state.get("sf_from")), index=None,
-                         placeholder="City or airport code", format_func=city_label, key="sf_from")
-        d = c2.selectbox("To", _match_codes(codes, qd, st.session_state.get("sf_to")), index=None,
-                         placeholder="City or airport code", format_func=city_label, key="sf_to")
+        o = airport_input(c1, "From", "sf_from", codes)
+        d = airport_input(c2, "To", "sf_to", codes)
         if o:
             c1.caption(f"✈ {AIRPORT_INFO[o][0]}, {country_name(AIRPORT_INFO[o][1])}")
         if d:
@@ -1697,7 +1711,7 @@ def step_review():
         trows = "".join(
             f"<tr><td>{esc(p['name'])}</td><td>{p['age']}</td><td>{esc(p['gender'])}</td>"
             + (f"<td>{esc(mask_pp(p.get('passport')))} ({esc(p.get('nat') or '')})</td>" if intl else "")
-            + f"<td><b>{s}</b> ({seat_type(s[-1])}, {zone_of(int(s[:-1]))})</td>"
+            + f"<td><b>{s}</b> ({seat_type(s[-1])})</td>"
             f"<td>{pref_badge(pref_result(s, dr['seat_pref'], dr['zone_pref'], lg))}</td><td>{p['kg']} kg</td></tr>"
             for p, s in zip(dr["pax"], dr["seats"]))
         pp_th = "<th>Passport</th>" if intl else ""
